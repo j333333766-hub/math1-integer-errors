@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>셈돌 모델 - 정수와 유리수</title>
+<style>
+:root{--ink:#1b262b;--sub:#51616a;--line:#c9d4d9;--blue:#174a60;--pale:#e8f0f3;--a:#0b6fa8;--b:#b4340f;--c:#1d6b45}
+[hidden]{display:none!important}*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 "Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;word-break:keep-all;display:flex;flex-direction:column;min-height:100dvh}
+header{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:baseline;padding:8px 22px 4px}
+h1{font-size:22px;margin:0 10px 0 0;color:var(--blue)}nav{font-size:15px}nav a{color:#0b5c86;margin-right:14px}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;padding:4px 22px 8px;border-bottom:2px solid var(--blue)}
+button,select{font:inherit;min-height:42px;border:1px solid #7f949d;border-radius:8px;background:#fff;color:var(--ink);padding:3px 13px;cursor:pointer}
+#tabs button{min-height:38px;font-size:16px;padding:2px 11px}
+button[aria-pressed=true],button.main{background:var(--blue);border-color:var(--blue);color:#fff}
+button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid #e39a1c;outline-offset:2px}
+#expr{text-align:center;font-size:40px;font-weight:700;line-height:1.35;padding:8px 12px 0;min-height:66px}
+#expr .q{display:inline-block;min-width:1.5em;border:2px dashed #7f949d;border-radius:8px;color:transparent}
+#expr .ans{color:var(--b)}
+#stage{flex:1 1 0;min-height:250px;padding:0 10px;touch-action:none}#stage svg{width:100%;height:100%;display:block;user-select:none}
+#cap{text-align:center;font-size:24px;min-height:74px;padding:2px 24px;display:flex;align-items:center;justify-content:center}
+#ctl{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:center;padding:8px 20px;background:var(--pale)}
+.p{display:inline-flex;align-items:center;gap:6px}.p b{min-width:2.3em;text-align:center;font-size:22px}.p button{min-width:42px;font-size:20px;padding:0}
+.grp{display:inline-flex;gap:6px}
+#ft{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;padding:7px 20px 10px;font-size:15px;color:var(--sub)}
+#ft button{min-height:36px;font-size:15px;padding:1px 11px}#ft a{color:#0b5c86}
+details{padding:0 22px 12px;font-size:16px}summary{cursor:pointer;color:var(--blue);font-weight:700}
+.f{display:inline-block;vertical-align:middle;text-align:center;line-height:1.1;font-size:.72em;margin:0 3px}.f>span{display:block;padding:0 5px}.f>span:first-child{border-bottom:2px solid currentColor}
+sup{font-size:.6em}
+.new{animation:pop .5s ease-out}@keyframes pop{from{opacity:0}to{opacity:1}}
+.dr{stroke-dasharray:1;stroke-dashoffset:0;animation:dr .8s ease-out}@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.chip{transition:transform .8s ease,opacity .6s ease}.chip circle{transition:fill .5s}
+@media(max-width:820px){#expr{font-size:27px}#cap{font-size:19px}header,#tabs{padding-left:12px;padding-right:12px}#stage{min-height:220px}}
+@media(prefers-reduced-motion:reduce){.new,.dr{animation:none}.chip,.chip circle{transition:none}}
+body.one .stp{display:none}
+</style></head><body>
+<header><h1>셈돌 모델</h1><nav><a href="./">오류 모음</a><a href="types.html">오류 유형</a><a href="research.html">선행연구</a><a href="numberline.html">수직선 모델</a><b>셈돌 모델</b></nav></header>
+<div id="tabs"></div>
+<div id="expr" aria-live="polite"></div>
+<div id="stage"></div>
+<div id="cap" aria-live="polite"></div>
+<div id="ctl"><span id="par" style="display:contents"></span><span id="fr" hidden class="grp" style="flex-wrap:wrap"><button data-f="p">+ 놓기</button><button data-f="n">− 놓기</button><button data-f="z">0의 짝 놓기</button><button data-f="i">모두 뒤집기</button><button data-f="o">줄 맞추기</button><button data-f="c">모두 치우기</button><button data-f="s" aria-pressed="false">나타내는 수 보기</button></span><span class="grp stp"><button id="first">처음</button><button id="prev">이전</button><button id="next" class="main">다음</button><button id="auto">이어서 보기</button></span></div>
+<div id="ft"></div>
+<details><summary>셈돌 모델로 하기 어려운 것</summary><p>분수와 소수는 셈돌로 나타내기 어렵습니다. 수의 대소 비교는 수직선 모델이 알맞습니다. 음수를 곱하거나 나눌 때 뒤집는 것은 부호의 규칙을 나타내려고 정한 약속이며, 규칙이 성립하는 까닭을 증명하는 것은 아닙니다.</p></details>
+<script>
+const $=s=>document.querySelector(s),m=n=>String(n).replace('-','−');
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+// k/d 를 화면 글자로
+function H(k,d=1,sign=false,raw=false){if(!raw){const g=gcd(k,d)||1;k/=g;d/=g}const s=k<0?'−':sign&&k>0?'+':'';k=Math.abs(k);return d===1?s+k:`${s}<span class="f" role="img" aria-label="${d}분의 ${k}"><span>${k}</span><span>${d}</span></span>`}
+const B=(k,d=1)=>k===0?'0':`(${H(k,d,true)})`;
+const Q='<span class="q">?</span>',ANS=x=>`<span class="ans">${x}</span>`;
+let act,P={},step=0,timer=null,built;
+const clampP=()=>{for(const q of act.params){if(q.opts)continue;const lo=typeof q.min==='function'?q.min(P):q.min,hi=typeof q.max==='function'?q.max(P):q.max,st=q.step?q.step(P):1;P[q.k]=Math.max(lo,Math.min(hi,Math.round(P[q.k]/st)*st))}};
+function stop(){clearInterval(timer);timer=null;$('#auto').textContent='이어서 보기'}
+function open_(id,vals){stop();act=ACTS.find(a=>a.id===id)||ACTS[0];P={};act.params.forEach(q=>P[q.k]=q.val);Object.assign(P,vals||(act.ex&&act.ex[0]&&act.ex[0][1])||{});step=0;clampP();
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===act.id));
+ $('#ft').innerHTML=(act.ex?'<span>예</span>'+act.ex.map((e,i)=>`<button data-e="${i}">${e[0]}</button>`).join(''):'')+(act.ty?`<span>관련 오류 유형 ${act.ty.map(t=>`<a href="types.html#${t[0]==='대'?'c':'o'}${t.match(/\d+/)[0]}">${t}</a>`).join(', ')}</span>`:'');
+ try{history.replaceState(null,'','#'+act.id)}catch(e){}ui();draw(true)}
+function ui(){const c=$('#par');c.innerHTML='';for(const q of act.params){if(q.show&&!q.show(P))continue;const w=document.createElement('span');
+ if(q.opts){w.className='grp';w.setAttribute('role','group');w.setAttribute('aria-label',q.label);q.opts.forEach(([v,t])=>{const b=document.createElement('button');b.innerHTML=t;b.setAttribute('aria-pressed',P[q.k]===v);b.onclick=()=>set(q.k,v,q.reset);w.append(b)})}
+ else{w.className='p';const st=()=>q.step?q.step(P):1,mk=(t,s)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-label',`${q.label} ${s>0?'크게':'작게'}`);b.onclick=()=>set(q.k,P[q.k]+s*st());return b};
+  const v=document.createElement('b');v.innerHTML=q.f?q.f(P):H(P[q.k]);w.append(q.label,mk('−',-1),v,mk('+',1))}
+ c.append(w)}}
+function set(k,v,r){stop();P[k]=v;if(r)Object.assign(P,r(P));clampP();if(!act.keep)step=0;ui();draw(true)}
+function draw(fresh){built=act.build(P);step=Math.min(step,built.steps.length-1);const last=step===built.steps.length-1;
+ $('#expr').innerHTML=last?built.done:built.ask;$('#cap').innerHTML=built.steps[step].cap;render(built,step,fresh);
+ $('#prev').disabled=step===0;$('#next').disabled=last;$('#first').disabled=step===0;$('#auto').disabled=last&&!timer;document.body.classList.toggle('one',built.steps.length===1)}
+const nx=()=>{if(step<built.steps.length-1){step++;draw()}if(step>=built.steps.length-1&&timer)stop(),draw()};
+$('#next').onclick=()=>{stop();nx()};$('#prev').onclick=()=>{stop();step--;draw()};$('#first').onclick=()=>{stop();step=0;draw()};
+$('#auto').onclick=()=>{if(timer)return stop();$('#auto').textContent='멈추기';nx();if(step<built.steps.length-1)timer=setInterval(nx,2000);else stop()};
+$('#ft').onclick=e=>{const b=e.target.closest('[data-e]');if(b)open_(act.id,act.ex[b.dataset.e][1])};
+addEventListener('keydown',e=>{if(e.target.closest('button,select,a,summary')&&e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#prev').click()});
+function start(){$('#tabs').innerHTML=ACTS.map(a=>`<button data-id="${a.id}">${a.name}</button>`).join('');$('#tabs').onclick=e=>{const b=e.target.closest('button');if(b)open_(b.dataset.id)};open_(location.hash.slice(1))}
+
+const W=1200,HT=430,G=54,YP=150,YM=250;
+let uid=0;const ch=(s,x,y,o=1)=>({id:'c'+uid++,s,x,y,o});
+const cl=L=>L.map(c=>({...c})),live=L=>L.filter(c=>c.o),sum=L=>live(L).reduce((t,c)=>t+c.s,0),sg=v=>v<0?-1:1;
+const word=v=>v<0?'음의 셈돌':'양의 셈돌',cnt=v=>v===0?'셈돌을 놓지 않는다':`${word(v)} ${Math.abs(v)}개`;
+// 양의 셈돌은 윗줄, 음의 셈돌은 아랫줄에 짝이 맞게 놓는다
+function rows(L,cx=600,gap=G,yp=YP,ym=YM){const p=live(L).filter(c=>c.s>0),n=live(L).filter(c=>c.s<0),w=Math.max(p.length,n.length),x0=cx-(w-1)*gap/2;p.forEach((c,i)=>{c.x=x0+i*gap;c.y=yp});n.forEach((c,i)=>{c.x=x0+i*gap;c.y=ym});return L}
+const box=(x,y,w,h,col='#7f949d',d=1)=>`<rect class="new" x="${x}" y="${y}" width="${w}" height="${h}" rx="14" fill="none" stroke="${col}" stroke-width="3" ${d?'stroke-dasharray="9 7"':''}/>`;
+const txt=(x,y,t,sz=26,col='#1b262b',an='middle')=>`<text class="new" x="${x}" y="${y}" font-size="${sz}" font-weight="700" fill="${col}" text-anchor="${an}">${t}</text>`;
+// 합이 0이 되는 짝에 테두리, 그리고 지우기
+function pairs(L){const p=live(L).filter(c=>c.s>0),n=live(L).filter(c=>c.s<0),k=Math.min(p.length,n.length);let s='';for(let i=0;i<k;i++){const a=p[i],b=n[i],x=a.x;s+=box(x-25,Math.min(a.y,b.y)-27,50,Math.abs(a.y-b.y)+54,'#1d6b45')}if(k)s+=txt(600,Math.min(p[0].y,n[0].y)-42,'짝마다 0',25,'#1d6b45');return{k,s,del(){p.slice(0,k).forEach(c=>c.o=0);n.slice(0,k).forEach(c=>c.o=0)}}}
+function settle(st,L,fin){const q=pairs(L);if(q.k){st.push({cap:`양의 셈돌과 음의 셈돌을 하나씩 짝 지으면 0이 된다. ${q.k}쌍이다.`,c:cl(L),s:q.s});q.del();st.push({cap:'0이 되는 짝을 치운다.',c:cl(L),s:''})}rows(L);st.push({cap:fin,c:cl(L),s:''})}
+const put=(v,y,x0=600-(Math.abs(v)-1)*G/2)=>Array.from({length:Math.abs(v)},(_,i)=>ch(sg(v),x0+i*G,y));
+const I=(k,label,lim,val,min=-lim)=>({k,label,min,max:lim,val,f:p=>H(p[k],1,true)}),Nn=(k,label,min,max,val)=>({k,label,min,max,val});
+const guess='먼저 답을 예상해 보자.',left=v=>v===0?'남은 셈돌이 없으므로 0이다.':`${cnt(v)}가 남았다.`.replace('개가','개가');
+const ACTS=[
+{id:'free',name:'자유 활동판',free:1,params:[],build(){return{ask:'',done:'',end:0,ans:0,steps:[{cap:'셈돌을 놓고 끌어 옮겨 보자. 서로 다른 셈돌을 겹치면 0이 되어 사라진다.',c:FREE,s:''}]}}},
+{id:'rep',name:'수 나타내기',ty:['계산 5'],params:[I('a','수',8,-3),Nn('k','더할 0의 짝',0,6,2)],ex:[['−3',{a:-3,k:2}],['+2',{a:2,k:5}],['0',{a:0,k:3}]],
+ build(p){const st=[],L=rows(put(p.a,YP));st.push({cap:'이 셈돌이 나타내는 수는?',c:cl(L),s:''});if(p.k){for(let i=0;i<p.k;i++)L.push(ch(1,600,YP),ch(-1,600,YM));rows(L);st.push({cap:`0이 되는 짝 ${p.k}쌍을 더 놓았다. 나타내는 수가 달라졌을까?`,c:cl(L),s:''});const q=pairs(L);st.push({cap:'짝마다 0이므로 나타내는 수는 그대로이다.',c:cl(L),s:q.s})}
+  else st.push({cap:p.a?`${cnt(p.a)}이므로 ${H(p.a,1,true)}이다.`:'셈돌이 없으면 0이다.',c:cl(L),s:''});return{ask:Q,done:ANS(H(p.a,1,true)),end:sum(L),ans:p.a,steps:st}}},
+{id:'add',name:'덧셈',ty:['계산 4','계산 5'],params:[I('a','앞의 수',9,-6),I('b','더하는 수',9,-2)],ex:[['(−6)+(−2)',{a:-6,b:-2}],['(−7)+(+3)',{a:-7,b:3}],['(+3)+(−7)',{a:3,b:-7}],['(−4)+(+4)',{a:-4,b:4}]],
+ build(p){const{a,b}=p,q=`${B(a)} + ${B(b)} = `,st=[{cap:guess,c:[],s:''}],L=put(a,a<0?YM:YP);st.push({cap:a?`${cnt(a)}를 놓는다.`:'0이므로 셈돌을 놓지 않는다.',c:cl(L),s:''});L.push(...put(b,b<0?YM:YP));rows(L);st.push({cap:b?`${cnt(b)}를 더 놓는다.`:'0을 더하면 그대로이다.',c:cl(L),s:''});const z=a+b;settle(st,L,z?`모두 ${cnt(z)}이다.`:'남은 셈돌이 없으므로 0이다.');return{ask:q+Q,done:q+ANS(H(z,1,true)),end:sum(L),ans:z,steps:st}}},
+{id:'add3',name:'세 수의 덧셈',ty:['계산 5'],params:[I('a','가',6,-6),I('b','나',6,-5),I('c','다',6,6)],ex:[['(−6)+(−5)+(+6)',{a:-6,b:-5,c:6}],['(+4)+(−3)+(−4)',{a:4,b:-3,c:-4}]],
+ build(p){const{a,b,c}=p,q=`${B(a)} + ${B(b)} + ${B(c)} = `,st=[{cap:'어느 두 수를 먼저 더하면 편할까?',c:[],s:''}],L=[...put(a,85),...put(b,200),...put(c,315)];st.push({cap:'세 수를 각각 놓는다.',c:cl(L),s:txt(150,94,H(a,1,true),30)+txt(150,209,H(b,1,true),30)+txt(150,324,H(c,1,true),30)});rows(L);st.push({cap:'어떤 순서로 모아도 셈돌은 같다.',c:cl(L),s:''});const z=a+b+c;settle(st,L,z?`모두 ${cnt(z)}이다.`:'남은 셈돌이 없으므로 0이다.');return{ask:q+Q,done:q+ANS(H(z,1,true)),end:sum(L),ans:z,steps:st}}},
+{id:'sub',name:'뺄셈',ty:['계산 1','계산 6','계산 7'],params:[I('a','앞의 수',8,2),I('b','빼는 수',8,-5)],ex:[['(+2)−(−5)',{a:2,b:-5}],['(−5)−(−2)',{a:-5,b:-2}],['(+3)−(+7)',{a:3,b:7}],['(−3)−(+5)',{a:-3,b:5}]],
+ build(p){const{a,b}=p,z=a-b,q=`${B(a)} − ${B(b)} = `,st=[{cap:'답은 앞의 수보다 클까, 작을까?',c:[],s:''}],L=rows(put(a,YP)),nb=Math.abs(b);st.push({cap:a?`${cnt(a)}를 놓는다.`:'0이므로 셈돌을 놓지 않는다.',c:cl(L),s:''});
+  if(b){const hv=live(L).filter(c=>c.s===sg(b)).length,need=Math.max(0,nb-hv);if(need){st.push({cap:`${cnt(b)}를 덜어 내야 하는데 ${hv?`${need}개 모자란다`:'하나도 없다'}. 어떻게 할까?`,c:cl(L),s:''});for(let i=0;i<need;i++)L.push(ch(1,600,YP),ch(-1,600,YM));rows(L);st.push({cap:`0이 되는 짝 ${need}쌍을 더 놓는다. 나타내는 수는 그대로이다.`,c:cl(L),s:pairs({length:0,filter:()=>[]}).s})}
+   const T=live(L).filter(c=>c.s===sg(b)).slice(-nb),xs=T.map(c=>c.x),y=T[0].y;st.push({cap:`이제 ${cnt(b)}를 덜어 낼 수 있다.`,c:cl(L),s:box(Math.min(...xs)-29,y-30,Math.max(...xs)-Math.min(...xs)+58,60,'#b4340f')});T.forEach(c=>{c.o=0;c.y+=b<0?120:-120});st.push({cap:'덜어 냈다.',c:cl(L),s:''})}else st.push({cap:'0을 빼면 그대로이다.',c:cl(L),s:''});
+  rows(L);st.push({cap:z?`${cnt(z)}가 남았다. ${B(a)} + ${B(-b)}${b?'와 같은 답이다.':''}`:'남은 셈돌이 없으므로 0이다.',c:cl(L),s:''});return{ask:q+Q,done:q+ANS(H(z,1,true)),end:sum(L),ans:z,steps:st}}},
+{id:'cmp',name:'뺄셈과 덧셈 비교',ty:['계산 6'],params:[I('a','앞의 수',5,-3),I('b','빼는 수',5,-2)],ex:[['(−3)−(−2)',{a:-3,b:-2}],['(+2)−(−4)',{a:2,b:-4}],['(−3)−(+4)',{a:-3,b:4}]],
+ build(p){const{a,b}=p,z=a-b,g=48,l=L=>rows(L,300,g),r=L=>rows(L,900,g),hd=`<line x1="600" x2="600" y1="20" y2="410" stroke="#c9d4d9" stroke-width="3"/>`+txt(300,50,`${B(a)} − ${B(b)}`,32,'#b4340f')+txt(900,50,`${B(a)} + ${B(-b)}`,32,'#0b6fa8');
+  const A=l(put(a,YP)),C=r(put(a,YP)),st=[{cap:'왼쪽은 빼고, 오른쪽은 부호를 바꾸어 더한다. 결과가 같을까?',c:[],s:hd},{cap:'양쪽에 같은 수를 놓는다.',c:cl([...A,...C]),s:hd}];const hv=A.filter(c=>c.s===sg(b)).length,need=b?Math.max(0,Math.abs(b)-hv):0;for(let i=0;i<need;i++)A.push(ch(1,300,YP),ch(-1,300,YM));l(A);C.push(...put(-b,YP));r(C);st.push({cap:`왼쪽에는 ${need?`0의 짝 ${need}쌍을`:'더 놓지 않고'}, 오른쪽에는 ${b?cnt(-b)+'를 놓는다':'아무것도 놓지 않는다'}.`,c:cl([...A,...C]),s:hd});
+  if(b)A.filter(c=>c.s===sg(b)).slice(-Math.abs(b)).forEach(c=>c.o=0);const pc=C.filter(c=>c.s>0),nc=C.filter(c=>c.s<0),k=Math.min(pc.length,nc.length);pc.slice(0,k).forEach(c=>c.o=0);nc.slice(0,k).forEach(c=>c.o=0);st.push({cap:`왼쪽은 ${b?cnt(b)+'를 덜어 내고':'그대로 두고'}, 오른쪽은 0이 되는 짝을 치운다.`,c:cl([...A,...C]),s:hd});l(A);r(C);st.push({cap:'양쪽에 남은 셈돌이 같다.',c:cl([...A,...C]),s:hd});
+  const q=`${B(a)} − ${B(b)} `,w=` ${B(a)} + ${B(-b)}`;return{ask:q+Q+w,done:q+ANS('=')+w+` = ${ANS(H(z,1,true))}`,end:sum(A),end2:sum(C),ans:z,steps:st}}},
+{id:'mul',name:'곱셈',ty:['계산 3','계산 8','계산 12'],params:[I('a','곱해지는 수',5,-2),I('b','곱하는 수',5,-3)],ex:[['(+2)×(+3)',{a:2,b:3}],['(−2)×(+3)',{a:-2,b:3}],['(+2)×(−3)',{a:2,b:-3}],['(−2)×(−3)',{a:-2,b:-3}],['(−5)×0',{a:-5,b:0}]],
+ build(p){const{a,b}=p,n=Math.abs(b),z=a*b,q=`${B(a)} × ${B(b)} = `,st=[{cap:guess,c:[],s:''}];let L=put(a,215);st.push({cap:a?`한 묶음은 ${cnt(a)}이다.`:'한 묶음에 셈돌이 없다.',c:cl(L),s:a?box(600-Math.abs(a)*G/2-8,180,Math.abs(a)*G+16,70):''});
+  const y0=215-(n-1)*39,bx=[];L=n?L:L.map(c=>({...c,o:0}));if(n){L.forEach(c=>c.y=y0);bx.push(y0);for(let i=1;i<n;i++){L.push(...put(a,y0+i*78));bx.push(y0+i*78)}}const bs=a?bx.map(y=>box(600-Math.abs(a)*G/2-8,y-35,Math.abs(a)*G+16,70)).join(''):'';st.push({cap:n?`${n}묶음을 놓는다.`:'0묶음이므로 셈돌이 하나도 없다.',c:cl(L),s:bs});
+  if(b<0&&a){L.forEach(c=>c.s*=-1);st.push({cap:'곱하는 수가 음수이므로 모두 뒤집는다.',c:cl(L),s:bs})}st.push({cap:z?`모두 ${cnt(z)}이다.`:'셈돌이 없으므로 0이다.',c:cl(L),s:''});return{ask:q+Q,done:q+ANS(H(z,1,true)),end:sum(L),ans:z,steps:st}}},
+{id:'pow',name:'거듭제곱',ty:['계산 2','계산 9'],params:[{k:'t',label:'괄호',val:0,opts:[[0,'(−□)<sup>n</sup>'],[1,'−□<sup>n</sup>']]},Nn('n','수',1,3,2),Nn('e','지수',2,3,2)],ex:[['(−2)<sup>2</sup>',{t:0,n:2,e:2}],['−2<sup>2</sup>',{t:1,n:2,e:2}],['(−2)<sup>3</sup>',{t:0,n:2,e:3}],['(−3)<sup>2</sup>',{t:0,n:3,e:2}],['−3<sup>2</sup>',{t:1,n:3,e:2}]],
+ build(p){const{t,n,e}=p,z=t?-(n**e):(-n)**e,q=`${t?`−${n}`:`(−${n})`}<sup>${e}</sup> = `,f=t?`−(${Array(e).fill(n).join('×')})`:Array(e).fill(`(−${n})`).join('×'),lay=(L,r)=>{const c=L.length/r;L.forEach((o,i)=>{o.x=600+(i%c-(c-1)/2)*G;o.y=215+(Math.floor(i/c)-(r-1)/2)*70});return L};
+  const st=[{cap:t?'지수는 2처럼 바로 앞의 수에만 걸린다. −는 나중에 붙인다.'.replace('2처럼 ',''):'괄호 안의 수 전체를 거듭 곱한다.',c:[],s:''}];let L=lay(put(t?n:-n,215),1);st.push({cap:`${f}이다. 먼저 ${cnt(t?n:-n)}를 놓는다.`,c:cl(L),s:''});
+  for(let j=1;j<e;j++){const s0=L[0].s,k=L.length;for(let i=k;i<k*n;i++)L.push(ch(s0,600,215));lay(L,n);st.push({cap:`${t?n:`(−${n})`}을 곱한다. ${n}묶음으로 늘린다.`.replace(/1\)?을/,x=>x).replace(/(2\)?)을/,'$1를'),c:cl(L),s:''});if(!t){L.forEach(c=>c.s*=-1);st.push({cap:'음수를 곱했으므로 모두 뒤집는다.',c:cl(L),s:''})}}
+  if(t){L.forEach(c=>c.s*=-1);st.push({cap:'맨 앞의 −를 붙이므로 모두 뒤집는다.',c:cl(L),s:''})}st.push({cap:`모두 ${cnt(z)}이다.`,c:cl(L),s:''});return{ask:q+Q,done:q+ANS(H(z,1,true)),end:sum(L),ans:z,steps:st}}},
+{id:'div',name:'나눗셈',ty:['계산 8','계산 10'],params:[{k:'w',label:'방법',val:0,opts:[[0,'똑같이 나누기'],[1,'묶어 세기']]},I('b','나누는 수',5,-3),{k:'a',label:'나누어지는 수',min:p=>-4*(Math.abs(p.b)||2),max:p=>4*(Math.abs(p.b)||2),step:p=>Math.abs(p.b)||1,val:-6,f:p=>H(p.a,1,true)}],ex:[['(−6)÷(+3)',{w:0,b:3,a:-6}],['(+6)÷(−3)',{w:0,b:-3,a:6}],['(−6)÷(−3)',{w:0,b:-3,a:-6}],['(−6)÷(−2) 묶어 세기',{w:1,b:-2,a:-6}],['0÷(−3)',{w:0,b:-3,a:0}],['(−4)÷0',{w:0,b:0,a:-4}]],
+ build(p){const{a,b,w}=p,q=`${B(a)} ÷ ${B(b)} = `,st=[{cap:guess,c:[],s:''}],L=put(a,215);st.push({cap:a?`${cnt(a)}를 놓는다.`:'0이므로 셈돌이 없다.',c:cl(L),s:''});
+  if(!b){st.push({cap:w?'0개씩 묶으면 아무리 묶어도 줄지 않는다. 0으로 나누는 경우는 생각하지 않는다.':'0묶음으로 나눌 수 없다. 0으로 나누는 경우는 생각하지 않는다.',c:cl(L),s:''});return{ask:q+Q,done:`${B(a)} ÷ 0 ${ANS('은 생각하지 않는다')}`,end:0,ans:0,steps:st}}
+  const z=a/b,n=Math.abs(b),k=Math.abs(z);
+  if(w){if(a*b<0){st.push({cap:`${word(a)}뿐이어서 ${cnt(b)}씩 묶을 수 없다. ‘똑같이 나누기’로 해 보자.`,c:cl(L),s:''});return{ask:q+Q,done:q+Q,end:0,ans:0,steps:st}}
+   L.forEach((c,i)=>{const g=Math.floor(i/n),W1=n*46+34,x0=600-(k*W1)/2;c.x=x0+g*W1+W1/2+(i%n-(n-1)/2)*46});let s='';const W1=n*46+34;for(let i=0;i<k;i++)s+=box(600-k*W1/2+i*W1+6,175,W1-12,80,'#1d6b45')+txt(600-k*W1/2+i*W1+W1/2,295,i+1,28,'#1d6b45');st.push({cap:a?`${cnt(b)}씩 묶는다.`:'묶을 셈돌이 없다.',c:cl(L),s},{cap:`${k}묶음이다.`,c:cl(L),s});return{ask:q+Q,done:q+ANS(H(z,1,true)),end:k,ans:z,steps:st}}
+  const y=i=>215+(i-(n-1)/2)*78;L.forEach((c,i)=>{const g=i%n,j=Math.floor(i/n);c.x=600+(j-(k-1)/2)*G;c.y=y(g)});let s='';for(let i=0;i<n;i++)s+=box(600-Math.max(k,1)*G/2-8,y(i)-35,Math.max(k,1)*G+16,70);st.push({cap:`${n}묶음으로 똑같이 나눈다.`,c:cl(L),s});if(b<0&&a){L.forEach(c=>c.s*=-1);st.push({cap:'나누는 수가 음수이므로 모두 뒤집는다.',c:cl(L),s})}
+  const one=L.filter((c,i)=>i%n===0);st.push({cap:z?`한 묶음은 ${cnt(z)}이다.`:'한 묶음에 셈돌이 없으므로 0이다.',c:cl(L),s:s+box(600-Math.max(k,1)*G/2-14,y(0)-40,Math.max(k,1)*G+28,80,'#b4340f',0)});return{ask:q+Q,done:q+ANS(H(z,1,true)),end:sum(one),ans:z,steps:st}}},
+{id:'dis',name:'분배법칙',ty:['계산 14'],params:[I('a','앞의 수',4,3),I('b','가',5,2),I('c','나',5,-1)],ex:[['(+3)×{(+2)+(−1)}',{a:3,b:2,c:-1}],['(−3)×{(+5)+(−2)}',{a:-3,b:5,c:-2}],['(−2)×{(+3)+(+4)}',{a:-2,b:3,c:4}]],
+ build(p){const{a,b,c}=p,n=Math.abs(a),nb=Math.abs(b),nc=Math.abs(c),z=a*(b+c),q=`${B(a)}×{${B(b)}+${B(c)}} = `,wd=(nb+nc)*G+40,x0=600-wd/2,row=y=>[...put(b,y,x0+G/2),...put(c,y,x0+nb*G+40+G/2)],st=[{cap:'괄호 안의 두 수에 모두 곱해야 할까?',c:[],s:''}];let L=row(215);st.push({cap:'괄호 안의 두 수를 한 줄에 놓는다.',c:cl(L),s:''});
+  const y=i=>200+(i-(n-1)/2)*72;if(!n)L.forEach(c=>c.o=0);else{L.forEach(o=>o.y=y(0));for(let i=1;i<n;i++)L.push(...row(y(i)))}st.push({cap:n?`똑같은 줄을 ${n}줄 놓는다.`:'0줄이므로 셈돌이 없다.',c:cl(L),s:''});if(a<0&&L.length){L.forEach(o=>o.s*=-1);st.push({cap:'앞의 수가 음수이므로 모두 뒤집는다.',c:cl(L),s:''})}
+  if(n){const h=n*72+6,t=y(0)-39,s=(nb?box(x0-8,t,nb*G+16,h,'#0b6fa8')+txt(x0+nb*G/2,t+h+34,`${B(a)}×${B(b)}`,27,'#0b6fa8'):'')+(nc?box(x0+nb*G+32,t,nc*G+16,h,'#b4340f')+txt(x0+nb*G+40+nc*G/2+(nb&&nb+nc<5?45:0),t+h+34+(nb&&nb+nc<5?0:0),`${B(a)}×${B(c)}`,27,'#b4340f'):'');st.push({cap:'세로로 나누어 보면 두 수에 각각 곱한 것이다.',c:cl(L),s})}
+  const fin=z?`모두 ${cnt(z)}이다.`:'남은 셈돌이 없으므로 0이다.';if(b*c<0&&n){rows(L);settle(st,L,fin)}else st.push({cap:fin,c:cl(L),s:''});const r=`${B(a)}×${B(b)}+${B(a)}×${B(c)}`;return{ask:q+Q,done:`<span style="font-size:.8em">${q}${r} = ${ANS(H(z,1,true))}</span>`,end:sum(L),ans:z,steps:st}}},
+{id:'ord',name:'계산 순서',ty:['계산 13'],params:[I('p','앞의 수',6,2),I('q','곱해지는 수',4,-3),Nn('r','곱하는 수',1,4,2)],ex:[['(+2)+(−3)×2',{p:2,q:-3,r:2}],['(−6)+(−2)×4',{p:-6,q:-2,r:4}],['(−5)+(+3)×3',{p:-5,q:3,r:3}]],
+ build(v){const{p,q:b,r}=v,z=p+b*r,wr=(p+b)*r,q=`${B(p)} + ${B(b)} × ${r} = `,nb=Math.abs(b),np=Math.abs(p),st=[{cap:'덧셈과 곱셈 중 무엇을 먼저 할까?',c:[],s:''}];const L=put(p,215,120);st.push({cap:`${p?cnt(p)+'를 왼쪽에 놓는다.':'앞의 수가 0이므로 왼쪽은 비워 둔다.'}`,c:cl(L),s:txt(120+Math.max(0,np-1)*G/2,150,H(p,1,true),32)});const y=i=>215+(i-(r-1)/2)*74;let s=txt(120+Math.max(0,np-1)*G/2,150,H(p,1,true),32);for(let i=0;i<r;i++){L.push(...put(b,y(i),720));if(nb)s+=box(720-34,y(i)-33,nb*G+14,66,'#0b6fa8')}st.push({cap:b?`곱셈은 ${cnt(b)}씩 ${r}묶음이다. 왼쪽 셈돌은 묶음에 들어가지 않는다.`:'0을 곱하므로 더 놓을 셈돌이 없다.',c:cl(L),s});rows(L,600,Math.min(G,1080/(np+nb*r||1)));st.push({cap:'이제 모두 모은다.',c:cl(L),s:''});settle(st,L,`${z?`모두 ${cnt(z)}이다.`:'남은 셈돌이 없으므로 0이다.'}${wr!==z?` 덧셈부터 하면 ${H(wr)}이 되어 다르다.`:''}`);return{ask:q+Q,done:q+ANS(H(z,1,true)),end:sum(L),ans:z,steps:st}}}
+];
+let FREE=[],drag=null;
+function el(c){const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.setAttribute('class','chip');g.dataset.id=c.id;g.innerHTML='<circle r="23" stroke-width="4"/><path stroke-width="5.5" stroke-linecap="round"/>';return g}
+function paint(g,c){g.style.transform=`translate(${c.x}px,${c.y}px)`;g.style.opacity=c.o;const p=c.s>0;g.firstChild.setAttribute('fill',p?'#fff':'#23323a');g.firstChild.setAttribute('stroke',p?'#0b6fa8':'#23323a');g.lastChild.setAttribute('d',p?'M-10 0H10M0 -10V10':'M-10 0H10');g.lastChild.setAttribute('stroke',p?'#0b6fa8':'#fff')}
+function render(b,i,fresh){let v=$('#stage svg');if(!v||fresh){$('#stage').innerHTML=`<svg viewBox="0 0 ${W} ${HT}" role="img" aria-label="셈돌 놓는 판"><g id="ov"></g><g id="cs"></g></svg>`}
+ const t=b.steps[i];$('#ov').innerHTML=t.s;const box=$('#cs'),seen=new Set();const add=[];for(const c of t.c){seen.add(c.id);let g=box.querySelector(`[data-id="${c.id}"]`);if(!g){g=el(c);paint(g,{...c,o:0});box.append(g);add.push([g,c])}else paint(g,c)}
+ box.querySelectorAll('.chip').forEach(g=>{if(!seen.has(g.dataset.id))g.remove()});if(add.length){box.getBoundingClientRect();requestAnimationFrame(()=>add.forEach(([g,c])=>paint(g,c)))}
+ $('#stage').style.cursor=act.free?'grab':'';$('#fr').hidden=!act.free;if(act.free)total()}
+// 자유 활동판
+let show=false;function total(){const s=sum(FREE);$('#expr').innerHTML=show?`나타내는 수 ${ANS(H(s,1,true))}`:`나타내는 수 ${Q}`}
+function spot(){for(let r=0;r<6;r++)for(let c=0;c<18;c++){const x=140+c*56,y=55+r*64;if(!FREE.some(f=>f.o&&Math.hypot(f.x-x,f.y-y)<44))return[x,y]}return[600,215]}
+function putf(...s){if(FREE.length+s.length>90)return;s.forEach(v=>{const[x,y]=spot();FREE.push(ch(v,x,y))});draw()}
+const pt=e=>{const s=$('#stage svg'),p=s.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(s.getScreenCTM().inverse())};
+$('#stage').addEventListener('pointerdown',e=>{if(!act.free)return;const p=pt(e);drag=[...FREE].reverse().find(c=>Math.hypot(c.x-p.x,c.y-p.y)<30)||null;if(drag){$('#stage').setPointerCapture(e.pointerId);const g=$(`[data-id="${drag.id}"]`);g.style.transition='none';g.parentNode.append(g)}});
+$('#stage').addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e);drag.x=Math.max(25,Math.min(W-25,p.x));drag.y=Math.max(25,Math.min(HT-25,p.y));paint($(`[data-id="${drag.id}"]`),drag)});
+function up(){if(!drag)return;const d=drag;drag=null;$(`[data-id="${d.id}"]`).style.transition='';const o=FREE.find(c=>c!==d&&c.s!==d.s&&Math.hypot(c.x-d.x,c.y-d.y)<36);if(o){[d,o].forEach(c=>{c.o=0;paint($(`[data-id="${c.id}"]`),c)});setTimeout(()=>{FREE=FREE.filter(c=>c.o);if(act.free)draw()},600)}total()}
+['pointerup','pointercancel'].forEach(t=>$('#stage').addEventListener(t,up));
+$('#fr').onclick=e=>{const k=e.target.dataset.f;if(k==='p')putf(1);if(k==='n')putf(-1);if(k==='z')putf(1,-1);if(k==='i'){FREE.forEach(c=>c.s*=-1);draw()}if(k==='o'){FREE=FREE.filter(c=>c.o);rows(FREE,600,Math.min(G,1080/(FREE.length||1)));draw()}if(k==='c'){FREE=[];draw()}if(k==='s'){show=!show;e.target.setAttribute('aria-pressed',show);total()}};
+
+start();
+</script></body></html>
